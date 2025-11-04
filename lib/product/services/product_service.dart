@@ -20,7 +20,7 @@ class ProductService {
         params['q'] = query;
       }
 
-      if (inStock != null) {
+      if (inStock != null && inStock) {
         params['inStock'] = inStock;
       }
 

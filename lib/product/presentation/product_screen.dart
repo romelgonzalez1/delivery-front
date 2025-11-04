@@ -8,6 +8,7 @@ import '../model/product_model.dart';
 import '../services/product_service.dart';
 import '../services/product_cubit.dart';
 import '../services/product_state.dart';
+import './product_detail_sheet.dart';
 
 // El widget principal no cambia, sigue configurando los providers
 class ProductScreen extends StatelessWidget {
@@ -40,9 +41,9 @@ class ProductView extends StatefulWidget {
 }
 
 class _ProductViewState extends State<ProductView> {
-  // 2. Añadimos el controller y el timer del debounce
   final _searchController = TextEditingController();
   Timer? _debounce;
+  bool _inStockOnly = false;
 
   @override
   void dispose() {
@@ -51,13 +52,39 @@ class _ProductViewState extends State<ProductView> {
     super.dispose();
   }
 
+  void _triggerSearch() {
+    // Leemos los valores actuales del buscador y del switch
+    final query = _searchController.text.trim();
+    final inStock = _inStockOnly;
+
+    // Y se los pasamos al cubit
+    context.read<ProductCubit>().searchProducts(
+      widget.store.id,
+      query,
+      inStock: inStock,
+    );
+  }
+
   // 3. Adaptamos la función de búsqueda para que use el ProductCubit
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
-      // Llamamos al método de búsqueda del ProductCubit con el storeId y el query
-      context.read<ProductCubit>().searchProducts(widget.store.id, query);
+      _triggerSearch();
     });
+  }
+
+  void _showProductDetails(BuildContext context, Product product) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true, // Permite que el contenido determine la altura
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        // Usamos un widget separado y con estado para el contenido del modal
+        return ProductDetailSheet(product: product);
+      },
+    );
   }
 
   @override
@@ -105,6 +132,31 @@ class _ProductViewState extends State<ProductView> {
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    "Mostrar sólo en stock",
+                    style: TextStyle(color: Colors.grey[700]),
+                  ),
+                  const SizedBox(width: 8),
+                  Switch(
+                    value: _inStockOnly,
+                    activeColor: const Color(0xFFF97F29),
+                    onChanged: (newValue) {
+                      // Primero, actualizamos el estado de la UI para que el switch se mueva
+                      setState(() {
+                        _inStockOnly = newValue;
+                      });
+                      // Luego, disparamos una nueva búsqueda con el nuevo valor del filtro
+                      _triggerSearch();
+                    },
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 16),
             // 5. La lista ahora está dentro de un Expanded para que ocupe el resto del espacio
             Expanded(
@@ -125,10 +177,18 @@ class _ProductViewState extends State<ProductView> {
                       );
                     }
                     return ListView.builder(
-                      // Quitamos el padding de aquí porque ya lo tiene el Column
                       itemCount: state.products.length,
                       itemBuilder: (context, index) {
-                        return _buildProductCard(state.products[index]);
+                        final product = state.products[index];
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(15),
+                          onTap: () {
+                            _showProductDetails(context, product);
+                          },
+                          child: _buildProductCard(product),
+                        );
+
+                        // return _buildProductCard(state.products[index]);
                       },
                     );
                   }

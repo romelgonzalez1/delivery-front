@@ -19,12 +19,17 @@ class ProductCubit extends Cubit<ProductState> {
     }
   }
 
-  Future<void> searchProducts(String storeId, String query) async {
+  Future<void> searchProducts(
+    String storeId,
+    String query, {
+    bool inStock = false,
+  }) async {
     emit(ProductLoading());
     try {
       final products = await _productService.getProductsByStore(
         storeId,
         query: query,
+        inStock: inStock,
       );
       emit(ProductLoaded(products));
     } catch (e) {
